@@ -4,7 +4,7 @@ import ExcelJS from "exceljs";
 import { buildCompanyBase, type CompanyBase, type CompanyCard } from "../../shared/src/cards.ts";
 import { NOMENCLATURE, RAW_SIGHTINGS } from "../../shared/src/demo-data.ts";
 import { DEFAULT_PRICING_CONFIG } from "../../shared/src/pricing.ts";
-import { reconcileClient } from "../src/history.ts";
+import { reconcileClient } from "../../shared/src/history.ts";
 import {
   buildKpPositions,
   generateKpFile,

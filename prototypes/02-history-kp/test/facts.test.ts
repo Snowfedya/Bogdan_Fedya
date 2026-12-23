@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { buildCompanyCards } from "../../shared/src/cards.ts";
 import { COMMUNICATIONS, NOMENCLATURE, RAW_SIGHTINGS } from "../../shared/src/demo-data.ts";
-import { extractFacts, FACT_TYPE_LABELS } from "../src/facts.ts";
+import { extractFacts, FACT_TYPE_LABELS } from "../../shared/src/facts.ts";
 import type { CommunicationMessage } from "../../shared/src/types.ts";
 
 const cards = buildCompanyCards(RAW_SIGHTINGS, NOMENCLATURE);

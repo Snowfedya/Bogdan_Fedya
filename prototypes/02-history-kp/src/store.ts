@@ -3,8 +3,8 @@ import { COMMUNICATIONS, NOMENCLATURE, RAW_SIGHTINGS } from "../../shared/src/de
 import { AppError } from "../../shared/src/errors.ts";
 import { DEFAULT_PRICING_CONFIG } from "../../shared/src/pricing.ts";
 import type { PricingConfig, ProductGroup, ProductGroupId } from "../../shared/src/types.ts";
-import { extractFacts, type Fact } from "./facts.ts";
-import { DEMO_DATE, reconcileClient, type Reconciliation, type ReconciliationStatus } from "./history.ts";
+import { extractFacts, type Fact } from "../../shared/src/facts.ts";
+import { DEMO_DATE, reconcileClient, type Reconciliation, type ReconciliationStatus } from "../../shared/src/history.ts";
 import {
   buildKpPositions,
   generateKpFile,

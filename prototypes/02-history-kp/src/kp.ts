@@ -6,7 +6,7 @@ import type { CompanyCard, CompanyBase } from "../../shared/src/cards.ts";
 import { NOMENCLATURE, PRODUCT_GROUPS } from "../../shared/src/demo-data.ts";
 import { computePrice, DEFAULT_PRICING_CONFIG } from "../../shared/src/pricing.ts";
 import type { PricingConfig, ProductGroup, ProductGroupId } from "../../shared/src/types.ts";
-import { DEMO_DATE, type Reconciliation } from "./history.ts";
+import { DEMO_DATE, type Reconciliation } from "../../shared/src/history.ts";
 
 const PHOTOS_DIR = fileURLToPath(new URL("../assets/photos/", import.meta.url));
 export const KP_VALID_DAYS = 14;

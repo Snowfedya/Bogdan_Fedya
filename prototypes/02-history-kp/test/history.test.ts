@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { buildCompanyCards } from "../../shared/src/cards.ts";
 import { NOMENCLATURE, RAW_SIGHTINGS } from "../../shared/src/demo-data.ts";
-import { DEMO_DATE, reconcileClient } from "../src/history.ts";
+import { DEMO_DATE, reconcileClient } from "../../shared/src/history.ts";
 
 const cards = buildCompanyCards(RAW_SIGHTINGS, NOMENCLATURE);
 const cardByName = (name: string) => {
