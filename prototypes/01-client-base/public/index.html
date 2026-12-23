@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Прототип 1 — Клиентская база, матчинг и цены</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="wrap topbar-inner">
+        <div class="brand">
+          <span class="badge">Прототип 1</span>
+          <h1>Клиентская база, матчинг и цены</h1>
+        </div>
+        <span class="muted">Демо-данные · этапы 0–2 ТЗ</span>
+      </div>
+    </header>
+    <main class="wrap">
+      <section id="kpi" class="kpi-grid" aria-label="Сводка"></section>
+      <nav class="tabs" id="tabs" aria-label="Разделы прототипа">
+        <button type="button" data-tab="companies" class="tab active">Карточки компаний</button>
+        <button type="button" data-tab="matching" class="tab">Матчинг</button>
+        <button type="button" data-tab="prices" class="tab">Цены и утверждение</button>
+      </nav>
+      <section id="tab-companies" class="tab-panel active"></section>
+      <section id="tab-matching" class="tab-panel"></section>
+      <section id="tab-prices" class="tab-panel"></section>
+    </main>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <script src="/app.js" type="module"></script>
+  </body>
+</html>

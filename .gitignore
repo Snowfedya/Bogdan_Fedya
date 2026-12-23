@@ -1,0 +1,4 @@
+node_modules/
+prototypes/.data/
+*.tsbuildinfo
+.DS_Store
