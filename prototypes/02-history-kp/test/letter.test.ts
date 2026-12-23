@@ -3,8 +3,8 @@ import { describe, it } from "node:test";
 import { buildCompanyBase, type CompanyBase } from "../../shared/src/cards.ts";
 import { COMMUNICATIONS, NOMENCLATURE, RAW_SIGHTINGS } from "../../shared/src/demo-data.ts";
 import { DEFAULT_PRICING_CONFIG } from "../../shared/src/pricing.ts";
-import { extractFacts } from "../src/facts.ts";
-import { reconcileClient } from "../src/history.ts";
+import { extractFacts } from "../../shared/src/facts.ts";
+import { reconcileClient } from "../../shared/src/history.ts";
 import { buildKpPositions, getProductGroup } from "../src/kp.ts";
 import { buildLetterDraft, primaryValidEmail } from "../src/letter.ts";
 

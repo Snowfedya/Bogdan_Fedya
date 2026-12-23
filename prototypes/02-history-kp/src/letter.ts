@@ -1,7 +1,8 @@
 import type { CompanyCard } from "../../shared/src/cards.ts";
+import { formatPrice } from "../../shared/src/format.ts";
 import type { CommunicationKind, ProductGroup } from "../../shared/src/types.ts";
-import { FACT_TYPE_LABELS, type Fact } from "./facts.ts";
-import type { ReconciliationStatus } from "./history.ts";
+import { FACT_TYPE_LABELS, type Fact } from "../../shared/src/facts.ts";
+import type { ReconciliationStatus } from "../../shared/src/history.ts";
 import type { KpPosition } from "./kp.ts";
 
 const KIND_LABELS: Record<CommunicationKind, string> = {
@@ -30,10 +31,6 @@ export function primaryValidEmail(card: CompanyCard): string | null {
   const primary = card.contacts.find((contact) => contact.primary && contact.valid);
   if (primary) return primary.email;
   return card.contacts.find((contact) => contact.valid)?.email ?? null;
-}
-
-function formatPrice(value: number): string {
-  return new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 }).format(value).replace(/\u00A0/g, " ");
 }
 
 function pickQuotes(facts: Fact[], positions: KpPosition[]): Fact[] {

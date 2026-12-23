@@ -1,6 +1,6 @@
-import type { CompanyCard } from "../../shared/src/cards.ts";
-import { matchProductText } from "../../shared/src/matching.ts";
-import type { CommunicationKind, CommunicationMessage, NomenclatureItem } from "../../shared/src/types.ts";
+import type { CompanyCard } from "./cards.ts";
+import { matchProductText } from "./matching.ts";
+import type { CommunicationKind, CommunicationMessage, NomenclatureItem } from "./types.ts";
 
 export type FactType = "request" | "objection" | "agreement" | "open_question" | "product";
 

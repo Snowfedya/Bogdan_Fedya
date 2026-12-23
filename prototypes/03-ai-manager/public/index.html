@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Прототип 3 — ИИ-менеджер в матрице цен</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="wrap topbar-inner">
+        <div class="brand">
+          <span class="badge">Прототип 3</span>
+          <h1>ИИ-менеджер в матрице цен</h1>
+        </div>
+        <span class="muted">Демо-данные · этап 6 ТЗ · матрица проверяется кодом</span>
+      </div>
+    </header>
+    <main class="wrap">
+      <section id="kpi" class="kpi-grid" aria-label="Сводка"></section>
+      <div class="layout">
+        <aside class="sidebar card">
+          <h2>Клиенты</h2>
+          <input id="search" type="search" placeholder="Поиск по названию…" aria-label="Поиск клиента" />
+          <ul id="client-list" class="client-list"></ul>
+        </aside>
+        <section class="center">
+          <div id="client-head"></div>
+          <section class="card chat-card">
+            <div class="chat-head">
+              <h2>Диалог с ИИ-менеджером</h2>
+              <button type="button" id="reset-chat" class="ghost">Сбросить диалог</button>
+            </div>
+            <div id="chat" class="chat" aria-live="polite"></div>
+            <div id="quick" class="quick"></div>
+            <form id="chat-form" class="chat-form">
+              <input
+                id="chat-input"
+                type="text"
+                autocomplete="off"
+                maxlength="2000"
+                placeholder="Сообщение клиента…"
+                aria-label="Сообщение клиента"
+              />
+              <button type="submit" class="primary">Отправить</button>
+            </form>
+          </section>
+        </section>
+        <aside class="right">
+          <section id="matrix" class="card"></section>
+          <section id="agreements" class="card"></section>
+          <section id="escalations" class="card"></section>
+          <section id="eval" class="card"></section>
+        </aside>
+      </div>
+    </main>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <script src="/app.js" type="module"></script>
+  </body>
+</html>

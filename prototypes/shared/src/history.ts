@@ -1,6 +1,6 @@
-import type { CompanyCard } from "../../shared/src/cards.ts";
-import { COUNTERPARTIES_1C, NOMENCLATURE, SALE_DOCUMENTS } from "../../shared/src/demo-data.ts";
-import type { Counterparty } from "../../shared/src/types.ts";
+import type { CompanyCard } from "./cards.ts";
+import { COUNTERPARTIES_1C, NOMENCLATURE, SALE_DOCUMENTS } from "./demo-data.ts";
+import type { Counterparty } from "./types.ts";
 
 export const DEMO_DATE = "2026-12-24";
 export const HISTORY_YEARS = 2;
