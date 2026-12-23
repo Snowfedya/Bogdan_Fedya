@@ -289,7 +289,7 @@ function renderLetterSection(detail) {
         <textarea id="letter-body">${escapeHtml(draft?.body ?? "")}</textarea>
       </div>
       <div class="toolbar">
-        <button type="button" class="primary" id="send-letter">Отправить (демо)</button>
+        <button type="button" class="primary" id="send-letter">Утвердить и отправить (демо)</button>
         <span class="muted">Отправка фиксируется в журнале; реальное письмо не уходит.</span>
       </div>
     </section>`;
@@ -353,14 +353,22 @@ function attachDetailHandlers() {
   if (!detail) return;
   const groupSelect = document.getElementById("group-select");
   if (groupSelect) {
-    groupSelect.addEventListener("change", () => {
-      loadDetail(state.selectedClientId, groupSelect.value);
+    groupSelect.addEventListener("change", async () => {
+      try {
+        await loadDetail(state.selectedClientId, groupSelect.value);
+      } catch (error) {
+        showToast(error.message, true);
+      }
     });
   }
   const letterGroup = document.getElementById("letter-group");
   if (letterGroup) {
-    letterGroup.addEventListener("change", () => {
-      loadDetail(state.selectedClientId, letterGroup.value);
+    letterGroup.addEventListener("change", async () => {
+      try {
+        await loadDetail(state.selectedClientId, letterGroup.value);
+      } catch (error) {
+        showToast(error.message, true);
+      }
     });
   }
   const generateBtn = document.getElementById("generate-kp");

@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import { buildCompanyCards } from "../../shared/src/cards.ts";
 import { COMMUNICATIONS, NOMENCLATURE, RAW_SIGHTINGS } from "../../shared/src/demo-data.ts";
 import { extractFacts, FACT_TYPE_LABELS } from "../src/facts.ts";
+import type { CommunicationMessage } from "../../shared/src/types.ts";
 
 const cards = buildCompanyCards(RAW_SIGHTINGS, NOMENCLATURE);
 const cardByName = (name: string) => {
@@ -54,6 +55,29 @@ describe("факты общения клиента", () => {
     const product = byQuote("Коврик придверный 60х90 есть на складе");
     assert.equal(product.type, "product");
     assert.deepEqual(product.skuIds, ["KB-02"]);
+  });
+
+  it("приоритет типов: возражение важнее договорённости, запрос важнее открытого вопроса", () => {
+    const messages: CommunicationMessage[] = [
+      {
+        id: "t01",
+        clientIdentifier: "7701234567",
+        kind: "email",
+        direction: "inbound",
+        date: "2025-12-20",
+        author: "Тест",
+        text: "Дорого, но договорились о скидке. Нужен прайс, когда пришлёте?",
+      },
+    ];
+    const facts = extractFacts(messages, cardByName("Банный двор"), NOMENCLATURE);
+    const byPart = (part: string) => facts.find((f) => f.quote.includes(part));
+    assert.equal(byPart("Дорого")?.type, "objection");
+    assert.equal(byPart("прайс")?.type, "request");
+  });
+
+  it("слабое совпадение не привязывает артикул", () => {
+    const facts = extractFacts(COMMUNICATIONS, cardByName("Дом и Баня"), NOMENCLATURE);
+    assert.ok(!facts.some((f) => f.quote === "Видели ваши тюбинги на сайте."));
   });
 
   it("факты отсортированы по дате, сначала новые", () => {

@@ -54,7 +54,7 @@ describe("черновик письма", () => {
     assert.equal(draft.to, "info@domibanya.by");
     assert.ok(draft.subject.includes("Коммерческое предложение"));
     assert.ok(!draft.subject.includes("Повторное"));
-    assert.ok(draft.body.includes("Видели ваши тюбинги на сайте."));
+    assert.ok(draft.body.includes("Интересует ватрушка 90 см — какая минимальная цена при заказе 20 шт?"));
     assert.ok(draft.body.includes("1 260"));
     assert.ok(draft.body.includes("подготовим отдельным файлом"));
     assert.equal((draft.body.match(/— «/g) ?? []).length, 1);

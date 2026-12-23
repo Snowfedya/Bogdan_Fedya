@@ -51,8 +51,9 @@ export function decodeParam(raw: string): string {
 
 export async function serveStatic(res: ServerResponse, publicDir: string, pathname: string): Promise<void> {
   const relative = pathname === "/" ? "index.html" : pathname.replace(/^\/+/, "");
-  const resolved = path.resolve(publicDir, relative);
-  if (!resolved.startsWith(path.resolve(publicDir))) {
+  const root = path.resolve(publicDir);
+  const resolved = path.resolve(root, relative);
+  if (resolved !== root && !resolved.startsWith(root + path.sep)) {
     res.writeHead(403, { "content-type": "text/plain; charset=utf-8" });
     res.end("Доступ запрещён");
     return;

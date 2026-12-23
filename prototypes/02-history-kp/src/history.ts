@@ -4,7 +4,6 @@ import type { Counterparty } from "../../shared/src/types.ts";
 
 export const DEMO_DATE = "2026-12-24";
 export const HISTORY_YEARS = 2;
-export const HISTORY_WINDOW_START = historyWindowStart(DEMO_DATE);
 
 export type ReconciliationStatus = "in_1c_with_sales" | "in_1c_no_sales" | "not_in_1c";
 

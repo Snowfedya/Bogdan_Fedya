@@ -8,7 +8,7 @@ import { computePrice, DEFAULT_PRICING_CONFIG } from "../../shared/src/pricing.t
 import type { PricingConfig, ProductGroup, ProductGroupId } from "../../shared/src/types.ts";
 import { DEMO_DATE, type Reconciliation } from "./history.ts";
 
-export const PHOTOS_DIR = fileURLToPath(new URL("../assets/photos/", import.meta.url));
+const PHOTOS_DIR = fileURLToPath(new URL("../assets/photos/", import.meta.url));
 export const KP_VALID_DAYS = 14;
 
 export type KpPositionSource = "sighting" | "last_sale";
@@ -177,7 +177,7 @@ export function kpFileName(clientName: string, groupId: ProductGroupId, demoDate
   return `KP_${transliterate(clientName)}_${groupId}_${demoDate}.xlsx`;
 }
 
-export async function buildKpWorkbook(
+async function buildKpWorkbook(
   card: CompanyCard,
   groupId: ProductGroupId,
   positions: KpPosition[],

@@ -26,9 +26,9 @@ export interface Fact {
 }
 
 const AGREEMENT_PATTERN = /договорились|отгружаем|отгрузим|счет отправ|счет отправи|зафиксировал|согласовал|подтверждаем/;
-const OBJECTION_PATTERN = /у конкурент|дешевле|дорого|скидк|снизить цен|не устроит/;
+const OBJECTION_PATTERN = /у конкурент|дешевле|дорого|скидку|нужна скидка|снизить цен|не устроит/;
 const OPEN_QUESTION_PATTERN = /когда|какие условия|возможна ли|есть ли|уточн|подскажите|успеете|срок/;
-const REQUEST_PATTERN = /нужн|интерес|хотим|готовы заказ|закуп|заказать|просит прислать|прайс|минимальная цена|условия/;
+const REQUEST_PATTERN = /нужн|интерес|хотим|готовы заказ|закуп|заказать|просит прислать|прайс|минимальная цена/;
 
 function simplify(text: string): string {
   return text.toLowerCase().replace(/ё/g, "е");
@@ -36,10 +36,10 @@ function simplify(text: string): string {
 
 function classify(sentence: string, hasSku: boolean): FactType | null {
   const text = simplify(sentence);
-  if (AGREEMENT_PATTERN.test(text)) return "agreement";
   if (OBJECTION_PATTERN.test(text)) return "objection";
-  if (OPEN_QUESTION_PATTERN.test(text)) return "open_question";
+  if (AGREEMENT_PATTERN.test(text)) return "agreement";
   if (REQUEST_PATTERN.test(text)) return "request";
+  if (OPEN_QUESTION_PATTERN.test(text)) return "open_question";
   if (hasSku) return "product";
   return null;
 }
@@ -61,7 +61,7 @@ export function extractFacts(
     if (message.clientIdentifier !== identifier) continue;
     splitSentences(message.text).forEach((quote, index) => {
       const match = matchProductText(quote, nomenclature);
-      const skuIds = match.topCandidateId ? [match.topCandidateId] : [];
+      const skuIds = match.status === "auto" && match.topCandidateId ? [match.topCandidateId] : [];
       const type = classify(quote, skuIds.length > 0);
       if (!type) return;
       facts.push({
