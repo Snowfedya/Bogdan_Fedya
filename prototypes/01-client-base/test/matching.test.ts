@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { matchProductText, normalizeText } from "../src/matching.ts";
+import { matchProductText, normalizeText } from "../../shared/src/matching.ts";
 import { NOMENCLATURE } from "../../shared/src/demo-data.ts";
 
 describe("матчинг товаров", () => {

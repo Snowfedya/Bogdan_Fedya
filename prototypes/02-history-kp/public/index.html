@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Прототип 2 — История клиента, Excel-КП и письмо</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="wrap topbar-inner">
+        <div class="brand">
+          <span class="badge">Прототип 2</span>
+          <h1>История клиента, Excel-КП и письмо</h1>
+        </div>
+        <span class="muted">Демо-данные · этапы 3–5 ТЗ</span>
+      </div>
+    </header>
+    <main class="wrap">
+      <section id="kpi" class="kpi-grid" aria-label="Сводка"></section>
+      <div class="layout">
+        <aside class="sidebar card">
+          <h2>Клиенты</h2>
+          <input id="search" type="search" placeholder="Поиск по названию…" aria-label="Поиск клиента" />
+          <ul id="client-list" class="client-list"></ul>
+        </aside>
+        <section id="detail" class="detail" aria-live="polite"></section>
+      </div>
+    </main>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <script src="/app.js" type="module"></script>
+  </body>
+</html>

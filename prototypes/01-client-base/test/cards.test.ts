@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { buildCompanyCards } from "../src/cards.ts";
+import { buildCompanyCards } from "../../shared/src/cards.ts";
 import { NOMENCLATURE, RAW_SIGHTINGS } from "../../shared/src/demo-data.ts";
 import type { RawSighting } from "../../shared/src/types.ts";
 

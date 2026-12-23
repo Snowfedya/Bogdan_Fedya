@@ -7,19 +7,14 @@ import {
   type PriceBreakdown,
 } from "../../shared/src/pricing.ts";
 import type { Channel, Country, NomenclatureItem, PricingConfig, ProductGroup, ProductGroupId } from "../../shared/src/types.ts";
-import { buildCompanyBase, type CompanyCard } from "./cards.ts";
-import type { MatchCandidate, MatchStatus } from "./matching.ts";
+import { buildCompanyBase, type CompanyCard } from "../../shared/src/cards.ts";
+import { AppError } from "../../shared/src/errors.ts";
+import type { MatchCandidate, MatchStatus } from "../../shared/src/matching.ts";
+
+export { AppError };
 
 const DEMO_APPROVER = "Руководитель продаж (демо)";
 const DEMO_MANAGER = "Менеджер продаж (демо)";
-
-export class AppError extends Error {
-  readonly status: number;
-  constructor(status: number, message: string) {
-    super(message);
-    this.status = status;
-  }
-}
 
 interface Approval {
   by: string;

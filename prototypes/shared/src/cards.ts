@@ -6,7 +6,7 @@ import type {
   ProductGroupId,
   RawSighting,
   RevenueInfo,
-} from "../../shared/src/types.ts";
+} from "./types.ts";
 import { matchProductText, type MatchResult } from "./matching.ts";
 
 export interface Contact {
