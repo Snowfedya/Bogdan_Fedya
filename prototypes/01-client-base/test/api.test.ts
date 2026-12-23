@@ -1,133 +1,169 @@
 import assert from "node:assert/strict";
 import type { AddressInfo } from "node:net";
-import { after, before, describe, it } from "node:test";
+import type { Server } from "node:http";
+import { afterEach, beforeEach, describe, it } from "node:test";
 import { createApp } from "../src/server.ts";
 import { ClientBaseStore } from "../src/store.ts";
 
+async function request(
+  base: string,
+  path: string,
+  options: { method?: string; body?: string } = {},
+): Promise<Response> {
+  return fetch(`${base}${path}`, {
+    method: options.method ?? "GET",
+    headers: options.body === undefined ? undefined : { "content-type": "application/json" },
+    body: options.body,
+  });
+}
+
+interface StateResponse {
+  config: { channelFactors: { retail: number; wholesale: number; both: number } };
+  cards: unknown[];
+  matches: {
+    id: string;
+    status: string;
+    resolvedSkuId: string | null;
+    decision: { by: string; skuId: string } | null;
+    priceDecision: { price: number; marginPct: number; belowMinMargin: boolean; by: string } | null;
+    pricing: { estimatedPurchasePrice: number; recommendedPrice: number; marginPct: number } | null;
+  }[];
+  summary: {
+    totalCards: number;
+    autoMatches: number;
+    reviewMatches: number;
+    pendingReview: number;
+    unmatchedMatches: number;
+    approvedPrices: number;
+    pendingPrices: number;
+    avgMarginPct: number | null;
+  };
+}
+
 describe("HTTP API прототипа 1", () => {
-  const store = new ClientBaseStore();
-  const server = createApp(store);
+  let server: Server;
   let base = "";
 
-  before(async () => {
+  beforeEach(async () => {
+    server = createApp(new ClientBaseStore());
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     const address = server.address() as AddressInfo;
     base = `http://127.0.0.1:${address.port}`;
   });
 
-  after(async () => {
+  afterEach(async () => {
+    server.closeAllConnections();
     await new Promise<void>((resolve) => server.close(() => resolve()));
   });
 
-  it("GET /api/state возвращает карточки, совпадения и сводку", async () => {
-    const res = await fetch(`${base}/api/state`);
+  it("GET /api/state возвращает карточки, матчи и сводку", async () => {
+    const res = await request(base, "/api/state");
     assert.equal(res.status, 200);
-    const state = (await res.json()) as {
-      cards: unknown[];
-      matches: { id: string; status: string }[];
-      summary: Record<string, number>;
-    };
+    const state = (await res.json()) as StateResponse;
     assert.equal(state.cards.length, 8);
     assert.equal(state.matches.length, 20);
     assert.equal(state.summary.totalCards, 8);
-    assert.equal(state.summary.autoMatches, 17);
+    assert.equal(state.summary.autoMatches, 16);
     assert.equal(state.summary.reviewMatches, 3);
-    assert.equal(state.summary.unmatchedMatches, 0);
+    assert.equal(state.summary.unmatchedMatches, 1);
     assert.equal(state.summary.pendingReview, 3);
     assert.equal(state.summary.approvedPrices, 0);
+    assert.equal(state.summary.pendingPrices, 16);
+    assert.equal(state.summary.avgMarginPct, 50.9);
   });
 
-  it("GET / отдаёт страницу прототипа", async () => {
-    const res = await fetch(`${base}/`);
+  it("GET / отдаёт HTML-страницу прототипа", async () => {
+    const res = await request(base, "/");
     assert.equal(res.status, 200);
+    assert.ok(res.headers.get("content-type")?.includes("text/html"));
     const html = await res.text();
-    assert.ok(html.includes("Клиентская база"));
+    assert.ok(html.length > 0);
   });
 
-  it("подтверждение спорного матча и выбор другого артикула", async () => {
-    const bad = await fetch(`${base}/api/matches/s10/approve`, {
+  it("отклоняет подтверждение матча с неизвестным артикулом", async () => {
+    const res = await request(base, "/api/matches/s10/approve", {
       method: "POST",
-      headers: { "content-type": "application/json" },
       body: JSON.stringify({ skuId: "NOPE" }),
     });
-    assert.equal(bad.status, 400);
+    assert.equal(res.status, 400);
+    const body = (await res.json()) as { error: string };
+    assert.ok(body.error.includes("NOPE"));
+  });
 
-    const ok = await fetch(`${base}/api/matches/s10/approve`, {
+  it("подтверждает спорный матч и сохраняет выбранный артикул", async () => {
+    const res = await request(base, "/api/matches/s10/approve", {
       method: "POST",
-      headers: { "content-type": "application/json" },
       body: JSON.stringify({ skuId: "KB-01" }),
     });
-    assert.equal(ok.status, 200);
-    const body = (await ok.json()) as { match: { resolvedSkuId: string; decision: { by: string } } };
+    assert.equal(res.status, 200);
+    const body = (await res.json()) as { match: StateResponse["matches"][number] };
     assert.equal(body.match.resolvedSkuId, "KB-01");
-    assert.equal(body.match.decision.by, "Менеджер продаж (демо)");
+    assert.equal(body.match.decision?.by, "Менеджер продаж (демо)");
 
-    const state = (await (await fetch(`${base}/api/state`)).json()) as {
-      summary: { pendingReview: number };
-      matches: { id: string; resolvedSkuId: string | null }[];
-    };
+    const state = (await (await request(base, "/api/state")).json()) as StateResponse;
     assert.equal(state.summary.pendingReview, 2);
     assert.equal(state.matches.find((m) => m.id === "s10")?.resolvedSkuId, "KB-01");
   });
 
-  it("нельзя утвердить цену до подтверждения артикула", async () => {
-    const res = await fetch(`${base}/api/prices/s13/approve`, {
+  it("не даёт утвердить цену до подтверждения артикула", async () => {
+    const res = await request(base, "/api/prices/s13/approve", {
       method: "POST",
-      headers: { "content-type": "application/json" },
       body: JSON.stringify({ price: 500 }),
     });
     assert.equal(res.status, 409);
   });
 
-  it("утверждение цены: сохраняет цену, маржу и предупреждение", async () => {
-    const low = await fetch(`${base}/api/prices/s01/approve`, {
+  it("при утверждении цены ниже минимальной маржи ставит предупреждение", async () => {
+    const res = await request(base, "/api/prices/s01/approve", {
       method: "POST",
-      headers: { "content-type": "application/json" },
       body: JSON.stringify({ price: 300 }),
     });
-    assert.equal(low.status, 200);
-    const lowBody = (await low.json()) as {
-      match: { priceDecision: { price: number; marginPct: number; belowMinMargin: boolean; by: string } };
-    };
-    assert.equal(lowBody.match.priceDecision.price, 300);
-    assert.equal(lowBody.match.priceDecision.marginPct, 6.7);
-    assert.equal(lowBody.match.priceDecision.belowMinMargin, true);
-    assert.equal(lowBody.match.priceDecision.by, "Руководитель продаж (демо)");
-
-    const ok = await fetch(`${base}/api/prices/s01/approve`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ price: 600 }),
-    });
-    assert.equal(ok.status, 200);
-    const okBody = (await ok.json()) as {
-      match: { priceDecision: { price: number; marginPct: number; belowMinMargin: boolean } };
-    };
-    assert.equal(okBody.match.priceDecision.price, 600);
-    assert.equal(okBody.match.priceDecision.marginPct, 53.3);
-    assert.equal(okBody.match.priceDecision.belowMinMargin, false);
-
-    const invalid = await fetch(`${base}/api/prices/s01/approve`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ price: "abc" }),
-    });
-    assert.equal(invalid.status, 400);
+    assert.equal(res.status, 200);
+    const body = (await res.json()) as { match: StateResponse["matches"][number] };
+    assert.equal(body.match.priceDecision?.price, 300);
+    assert.equal(body.match.priceDecision?.marginPct, 6.7);
+    assert.equal(body.match.priceDecision?.belowMinMargin, true);
+    assert.equal(body.match.priceDecision?.by, "Руководитель продаж (демо)");
   });
 
-  it("изменение конфига пересчитывает рекомендации и валидируется", async () => {
-    const bad = await fetch(`${base}/api/config`, {
-      method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ channelFactors: { retail: 2, wholesale: 0.85, both: 0.7 }, undercut: -1, minMargin: 1, rounding: 0 }),
+  it("утверждает цену с достаточной маржой без предупреждения", async () => {
+    const res = await request(base, "/api/prices/s01/approve", {
+      method: "POST",
+      body: JSON.stringify({ price: 600 }),
     });
-    assert.equal(bad.status, 400);
-    const badBody = (await bad.json()) as { error: string };
-    assert.ok(badBody.error.length > 0);
+    assert.equal(res.status, 200);
+    const body = (await res.json()) as { match: StateResponse["matches"][number] };
+    assert.equal(body.match.priceDecision?.price, 600);
+    assert.equal(body.match.priceDecision?.marginPct, 53.3);
+    assert.equal(body.match.priceDecision?.belowMinMargin, false);
+  });
 
-    const good = await fetch(`${base}/api/config`, {
+  it("отклоняет нечисловую цену", async () => {
+    const res = await request(base, "/api/prices/s01/approve", {
+      method: "POST",
+      body: JSON.stringify({ price: "abc" }),
+    });
+    assert.equal(res.status, 400);
+  });
+
+  it("отклоняет невалидный конфиг ценообразования", async () => {
+    const res = await request(base, "/api/config", {
       method: "PUT",
-      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        channelFactors: { retail: 2, wholesale: 0.85, both: 0.7 },
+        undercut: -1,
+        minMargin: 1,
+        rounding: 0,
+      }),
+    });
+    assert.equal(res.status, 400);
+    const body = (await res.json()) as { error: string };
+    assert.ok(body.error.length > 0);
+  });
+
+  it("меняет конфиг и пересчитывает рекомендованные цены", async () => {
+    const res = await request(base, "/api/config", {
+      method: "PUT",
       body: JSON.stringify({
         channelFactors: { retail: 0.5, wholesale: 0.85, both: 0.5 },
         undercut: 0.05,
@@ -135,51 +171,76 @@ describe("HTTP API прототипа 1", () => {
         rounding: 10,
       }),
     });
-    assert.equal(good.status, 200);
-    const state = (await (await fetch(`${base}/api/state`)).json()) as {
-      config: { channelFactors: { retail: number; both: number } };
-      matches: {
-        id: string;
-        pricing: { estimatedPurchasePrice: number; recommendedPrice: number; marginPct: number } | null;
-      }[];
-    };
+    assert.equal(res.status, 200);
+    const state = (await (await request(base, "/api/state")).json()) as StateResponse;
     assert.equal(state.config.channelFactors.retail, 0.5);
     assert.equal(state.config.channelFactors.both, 0.5);
     const s01 = state.matches.find((m) => m.id === "s01");
     assert.equal(s01?.pricing?.estimatedPurchasePrice, 495);
-    assert.equal(s01?.pricing?.recommendedPrice, 480);
-    assert.equal(s01?.pricing?.marginPct, 41.67);
+    assert.equal(s01?.pricing?.recommendedPrice, 470);
+    assert.equal(s01?.pricing?.marginPct, 40.43);
   });
 
-  it("меняет артикул и сбрасывает утверждённую цену", async () => {
-    await fetch(`${base}/api/prices/s10/approve`, {
+  it("при смене артикула матча сбрасывает утверждённую цену", async () => {
+    await request(base, "/api/prices/s10/approve", {
       method: "POST",
-      headers: { "content-type": "application/json" },
       body: JSON.stringify({ price: 500 }),
     });
-    const res = await fetch(`${base}/api/matches/s10/approve`, {
+    const res = await request(base, "/api/matches/s10/approve", {
       method: "POST",
-      headers: { "content-type": "application/json" },
       body: JSON.stringify({ skuId: "KB-02" }),
     });
     assert.equal(res.status, 200);
-    const body = (await res.json()) as { match: { priceDecision: unknown; resolvedSkuId: string } };
+    const body = (await res.json()) as { match: StateResponse["matches"][number] };
     assert.equal(body.match.resolvedSkuId, "KB-02");
     assert.equal(body.match.priceDecision, null);
   });
 
-  it("неизвестный матч - 404, некорректный JSON - 400", async () => {
-    const notFound = await fetch(`${base}/api/matches/nope/approve`, {
+  it("возвращает 404 для неизвестного матча", async () => {
+    const res = await request(base, "/api/matches/nope/approve", {
       method: "POST",
-      headers: { "content-type": "application/json" },
       body: JSON.stringify({}),
     });
-    assert.equal(notFound.status, 404);
-    const badJson = await fetch(`${base}/api/prices/s01/approve`, {
+    assert.equal(res.status, 404);
+  });
+
+  it("возвращает 400 на некорректный JSON", async () => {
+    const res = await request(base, "/api/prices/s01/approve", {
       method: "POST",
-      headers: { "content-type": "application/json" },
       body: "{oops",
     });
-    assert.equal(badJson.status, 400);
+    assert.equal(res.status, 400);
+  });
+
+  it("возвращает 400, если тело запроса не JSON-объект", async () => {
+    const res = await request(base, "/api/matches/s10/approve", {
+      method: "POST",
+      body: "null",
+    });
+    assert.equal(res.status, 400);
+  });
+
+  it("возвращает 400 на массив вместо конфига", async () => {
+    const res = await request(base, "/api/config", {
+      method: "PUT",
+      body: "[]",
+    });
+    assert.equal(res.status, 400);
+  });
+
+  it("возвращает 404 в JSON для неизвестного метода API", async () => {
+    const res = await request(base, "/api/nope");
+    assert.equal(res.status, 404);
+    const body = (await res.json()) as { error: string };
+    assert.ok(body.error.length > 0);
+  });
+
+  it("учитывает утверждённую цену в средней марже", async () => {
+    await request(base, "/api/prices/s01/approve", {
+      method: "POST",
+      body: JSON.stringify({ price: 300 }),
+    });
+    const state = (await (await request(base, "/api/state")).json()) as StateResponse;
+    assert.equal(state.summary.avgMarginPct, 47.7);
   });
 });

@@ -77,10 +77,10 @@ function renderKpi() {
   const items = [
     { label: "Карточек компаний", value: s.totalCards, sub: `${s.totalSightings} находок склеено` },
     { label: "Города и страны", value: `RU ${s.countries.RU} · BY ${s.countries.BY} · KZ ${s.countries.KZ}`, sub: "Россия, Беларусь, Казахстан", small: true },
-    { label: "Авто-совпадений", value: s.autoMatches, sub: `уверенность ≥ 0,75` },
+    { label: "Авто-матчинг", value: s.autoMatches, sub: `уверенность ≥ 0,75` },
     { label: "На проверке", value: s.pendingReview, sub: `всего спорных: ${s.reviewMatches}${s.unmatchedMatches ? ` · без совпадения: ${s.unmatchedMatches}` : ""}` },
     { label: "Цен утверждено", value: `${s.approvedPrices} / ${s.resolvedMatches}`, sub: "ждут утверждения: " + s.pendingPrices },
-    { label: "Средняя маржа", value: s.avgMarginPct === null ? "—" : `${s.avgMarginPct.toLocaleString("ru-RU")}%`, sub: "по рекомендованным ценам" },
+    { label: "Средняя маржа", value: s.avgMarginPct === null ? "—" : `${s.avgMarginPct.toLocaleString("ru-RU")}%`, sub: "по рекомендованным и утверждённым ценам" },
   ];
   document.getElementById("kpi").innerHTML = items
     .map(
@@ -194,7 +194,7 @@ function renderReviewTable(rows, title, withSelect) {
       const sku = m.sku ? `${m.sku.article} · ${m.sku.name}` : "—";
       const action = withSelect
         ? `<div class="inline">
-             <select data-match="${escapeHtml(m.id)}" aria-label="Артикул 1С для ${escapeHtml(m.id)}">${skuOptions(m.topCandidateId)}</select>
+             <select data-match="${escapeHtml(m.id)}" aria-label="Артикул 1С для ${escapeHtml(m.id)}">${skuOptions(m.decision?.skuId ?? m.topCandidateId)}</select>
              <button type="button" class="primary" data-action="approve-match" data-id="${escapeHtml(m.id)}">${m.decision ? "Изменить" : "Подтвердить"}</button>
            </div>
            ${m.decision ? `<div class="muted">${escapeHtml(m.decision.by)} · ${escapeHtml(fmtDateTime(m.decision.at))}</div>` : ""}`
@@ -254,7 +254,7 @@ function renderMatching() {
     header +
     renderReviewTable(pending, "Очередь ручной проверки", true) +
     (resolvedReview.length > 0 ? renderReviewTable(resolvedReview, "Подтверждено вручную", true) : "") +
-    renderReviewTable(auto, "Авто-совпадения", false) +
+    renderReviewTable(auto, "Авто-матчинг", false) +
     unmatchedBlock;
 }
 
@@ -276,7 +276,7 @@ function renderPrices() {
         <label class="field">Опт и розница
           <input type="number" step="0.01" min="0.01" max="1" name="both" value="${cfg.channelFactors.both}" />
         </label>
-        <label class="field">Undercut (0–1)
+        <label class="field">Занижение от оценки (0–1)
           <input type="number" step="0.01" min="0" max="0.99" name="undercut" value="${cfg.undercut}" />
         </label>
         <label class="field">Мин. маржа (0–1)
@@ -288,7 +288,8 @@ function renderPrices() {
       </div>
       <div class="formula">
         Оценка закупочной цены = публичная цена × коэффициент канала.<br />
-        Рекомендуемая цена КП = max(оценка × (1 − undercut), себестоимость / (1 − мин. маржа)), округление вверх до шага.<br />
+        Рекомендуемая цена КП = оценка × (1 − занижение), округлённая до шага, в пределах от «себестоимость / (1 − мин. маржа)» до оценки.<br />
+        Если минимум по марже выше оценки — берётся минимум по марже и показывается предупреждение.<br />
         Маржа = (цена КП − себестоимость) / цена КП.
       </div>
       <div class="inline"><button type="submit" class="primary" id="config-submit">Пересчитать</button><span class="muted">Изменения применяются ко всем позициям</span></div>

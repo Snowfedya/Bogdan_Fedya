@@ -22,17 +22,24 @@ function round2(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
+function roundTo(value: number, step: number): number {
+  if (step <= 0) return value;
+  return Math.round(value / step) * step;
+}
+
 function ceilTo(value: number, step: number): number {
   if (step <= 0) return value;
-  return Math.ceil(value / step) * step;
+  return Math.ceil(value / step - 1e-9) * step;
 }
 
 export function validatePricingConfig(input: unknown): string[] {
   const errors: string[] = [];
-  if (typeof input !== "object" || input === null) return ["config must be an object"];
+  if (typeof input !== "object" || input === null || Array.isArray(input)) {
+    return ["Конфиг должен быть объектом"];
+  }
   const cfg = input as Partial<PricingConfig>;
   const factors = cfg.channelFactors;
-  if (typeof factors !== "object" || factors === null) {
+  if (typeof factors !== "object" || factors === null || Array.isArray(factors)) {
     errors.push("channelFactors обязателен");
   } else {
     for (const key of ["retail", "wholesale", "both"] as const) {
@@ -67,10 +74,19 @@ export function computePrice(
 ): PriceBreakdown {
   const factor = config.channelFactors[channel];
   const estimatedPurchasePrice = publicPrice * factor;
-  const target = estimatedPurchasePrice * (1 - config.undercut);
   const minPriceFloor = cost / (1 - config.minMargin);
-  const raw = Math.max(target, minPriceFloor);
-  const recommendedPrice = ceilTo(raw, config.rounding);
+  const roundedTarget = roundTo(estimatedPurchasePrice * (1 - config.undercut), config.rounding);
+
+  let recommendedPrice: number;
+  if (minPriceFloor > estimatedPurchasePrice) {
+    recommendedPrice = ceilTo(minPriceFloor, config.rounding);
+  } else if (roundedTarget < minPriceFloor) {
+    recommendedPrice = Math.min(ceilTo(minPriceFloor, config.rounding), estimatedPurchasePrice);
+  } else {
+    recommendedPrice = Math.min(roundedTarget, estimatedPurchasePrice);
+  }
+  recommendedPrice = round2(recommendedPrice);
+
   const approvedMargin = marginFraction(recommendedPrice, cost);
   return {
     publicPrice,
@@ -80,6 +96,6 @@ export function computePrice(
     marginFraction: approvedMargin,
     marginPct: round2(approvedMargin * 100),
     belowMinMargin: approvedMargin + 1e-9 < config.minMargin,
-    aboveEstimatedPurchase: recommendedPrice > estimatedPurchasePrice,
+    aboveEstimatedPurchase: recommendedPrice > estimatedPurchasePrice + 1e-9,
   };
 }

@@ -2,6 +2,24 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { buildCompanyCards } from "../src/cards.ts";
 import { NOMENCLATURE, RAW_SIGHTINGS } from "../../shared/src/demo-data.ts";
+import type { RawSighting } from "../../shared/src/types.ts";
+
+function sighting(overrides: Partial<RawSighting> & { id: string }): RawSighting {
+  return {
+    source: "site",
+    siteName: "example.ru",
+    url: "https://example.ru/catalog",
+    companyName: "Пример",
+    domain: "example.ru",
+    country: "RU",
+    region: "Москва",
+    productText: "Коврик войлочный для бани 40х60",
+    publicPrice: 1000,
+    channel: "retail",
+    emails: [],
+    ...overrides,
+  };
+}
 
 describe("карточки компаний", () => {
   const cards = buildCompanyCards(RAW_SIGHTINGS, NOMENCLATURE);
@@ -108,5 +126,61 @@ describe("карточки компаний", () => {
     }
     assert.equal(byName("Аквилон-Трейд").channel, "wholesale");
     assert.equal(byName("ТоргСнаб-Гомель").country, "BY");
+  });
+
+  it("не склеивает разные ИНН на одном домене", () => {
+    const cards = buildCompanyCards(
+      [
+        sighting({ id: "a", identifier: { kind: "INN", value: "1111111111" } }),
+        sighting({ id: "b", identifier: { kind: "INN", value: "2222222222" } }),
+      ],
+      NOMENCLATURE,
+    );
+    assert.equal(cards.length, 2);
+  });
+
+  it("не использует домен маркетплейса как ключ компании", () => {
+    const cards = buildCompanyCards(
+      [
+        sighting({
+          id: "a",
+          source: "marketplace",
+          siteName: "Ozon",
+          domain: "ozon.ru",
+          companyName: "Альфа",
+          identifier: { kind: "INN", value: "1111111111" },
+        }),
+        sighting({
+          id: "b",
+          source: "marketplace",
+          siteName: "Ozon",
+          domain: "ozon.ru",
+          companyName: "Бета",
+          identifier: { kind: "INN", value: "2222222222" },
+        }),
+      ],
+      NOMENCLATURE,
+    );
+    assert.equal(cards.length, 2);
+  });
+
+  it("не склеивает два разных ИНН с одинаковым именем и регионом", () => {
+    const cards = buildCompanyCards(
+      [
+        sighting({ id: "a", identifier: { kind: "INN", value: "1111111111" } }),
+        sighting({ id: "b", identifier: { kind: "INN", value: "2222222222" } }),
+      ],
+      NOMENCLATURE,
+    );
+    assert.equal(cards.length, 2);
+  });
+
+  it("склеивает находки без идентификатора по имени и региону", () => {
+    const cards = buildCompanyCards(
+      [sighting({ id: "a" }), sighting({ id: "b", url: "https://example.ru/opt" })],
+      NOMENCLATURE,
+    );
+    assert.equal(cards.length, 1);
+    assert.equal(cards[0]?.sightings.length, 2);
   });
 });

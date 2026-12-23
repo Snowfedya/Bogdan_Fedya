@@ -7,10 +7,11 @@ import {
   type PriceBreakdown,
 } from "../../shared/src/pricing.ts";
 import type { Channel, Country, NomenclatureItem, PricingConfig, ProductGroup, ProductGroupId } from "../../shared/src/types.ts";
-import { buildCompanyCards, type CompanyCard } from "./cards.ts";
-import { matchProductText, type MatchCandidate, type MatchStatus } from "./matching.ts";
+import { buildCompanyBase, type CompanyCard } from "./cards.ts";
+import type { MatchCandidate, MatchStatus } from "./matching.ts";
 
 const DEMO_APPROVER = "Руководитель продаж (демо)";
+const DEMO_MANAGER = "Менеджер продаж (демо)";
 
 export class AppError extends Error {
   readonly status: number;
@@ -20,9 +21,13 @@ export class AppError extends Error {
   }
 }
 
+interface Approval {
+  by: string;
+  at: string;
+}
+
 interface MatchRecord {
   id: string;
-  sightingId: string;
   cardId: string;
   cardName: string;
   siteName: string;
@@ -37,8 +42,8 @@ interface MatchRecord {
   confidence: number;
   evidence: string[];
   candidates: MatchCandidate[];
-  decision: { skuId: string; by: string; at: string } | null;
-  priceDecision: { price: number; by: string; at: string } | null;
+  decision: (Approval & { skuId: string }) | null;
+  priceDecision: (Approval & { price: number }) | null;
 }
 
 export interface PriceDecisionView {
@@ -85,29 +90,22 @@ export function round1(value: number): number {
 }
 
 export class ClientBaseStore {
-  private config: PricingConfig;
+  private config: PricingConfig = structuredClone(DEFAULT_PRICING_CONFIG);
   private readonly cards: CompanyCard[];
   private readonly matches: MatchRecord[];
   private readonly groups: ProductGroup[] = PRODUCT_GROUPS;
-  private readonly nomenclature: NomenclatureItem[];
+  private readonly nomenclature: NomenclatureItem[] = NOMENCLATURE;
 
-  constructor(options?: {
-    sightings?: typeof RAW_SIGHTINGS;
-    nomenclature?: NomenclatureItem[];
-    config?: PricingConfig;
-  }) {
-    const sightings = options?.sightings ?? RAW_SIGHTINGS;
-    this.nomenclature = options?.nomenclature ?? NOMENCLATURE;
-    this.config = structuredClone(options?.config ?? DEFAULT_PRICING_CONFIG);
-    this.cards = buildCompanyCards(sightings, this.nomenclature);
+  constructor() {
+    const { cards, matches } = buildCompanyBase(RAW_SIGHTINGS, this.nomenclature);
+    this.cards = cards;
     const cardBySighting = new Map<string, CompanyCard>();
     for (const card of this.cards) for (const s of card.sightings) cardBySighting.set(s.id, card);
-    this.matches = sightings.map((s) => {
+    this.matches = RAW_SIGHTINGS.map((s) => {
       const card = cardBySighting.get(s.id)!;
-      const result = matchProductText(s.productText, this.nomenclature);
+      const result = matches.get(s.id)!;
       return {
         id: s.id,
-        sightingId: s.id,
         cardId: card.id,
         cardName: card.name,
         siteName: s.siteName,
@@ -157,11 +155,11 @@ export class ClientBaseStore {
 
   private getRecord(id: string): MatchRecord {
     const record = this.matches.find((m) => m.id === id);
-    if (!record) throw new AppError(404, `Совпадение ${id} не найдено`);
+    if (!record) throw new AppError(404, `Пара матчинга ${id} не найдена`);
     return record;
   }
 
-  approveMatch(id: string, input: { skuId?: unknown; by?: unknown }): MatchView {
+  approveMatch(id: string, input: Record<string, unknown>): MatchView {
     const record = this.getRecord(id);
     const skuId = input.skuId === undefined ? record.topCandidateId : input.skuId;
     if (typeof skuId !== "string" || skuId.length === 0) {
@@ -172,17 +170,17 @@ export class ClientBaseStore {
     const previousResolved = this.resolvedSkuId(record);
     record.decision = {
       skuId,
-      by: typeof input.by === "string" && input.by.trim() ? input.by.trim() : "Менеджер продаж (демо)",
+      by: typeof input.by === "string" && input.by.trim() ? input.by.trim() : DEMO_MANAGER,
       at: new Date().toISOString(),
     };
     if (previousResolved !== null && previousResolved !== skuId) record.priceDecision = null;
     return this.toView(record);
   }
 
-  approvePrice(id: string, input: { price?: unknown; by?: unknown }): MatchView {
+  approvePrice(id: string, input: Record<string, unknown>): MatchView {
     const record = this.getRecord(id);
     const resolvedSkuId = this.resolvedSkuId(record);
-    if (!resolvedSkuId) throw new AppError(409, "Сначала подтвердите артикул 1С для этого совпадения");
+    if (!resolvedSkuId) throw new AppError(409, "Сначала подтвердите артикул 1С для этой пары матчинга");
     const price = typeof input.price === "string" ? Number(input.price) : input.price;
     if (typeof price !== "number" || !Number.isFinite(price) || price <= 0) {
       throw new AppError(400, "Цена должна быть положительным числом");
@@ -216,7 +214,9 @@ export class ClientBaseStore {
     const reviewMatches = matches.filter((m) => m.status === "review").length;
     const unmatchedMatches = matches.filter((m) => m.status === "unmatched").length;
     const resolved = matches.filter((m) => m.resolvedSkuId !== null);
-    const margins = resolved.map((m) => m.pricing?.marginPct).filter((x): x is number => typeof x === "number");
+    const margins = resolved
+      .map((m) => (m.priceDecision ? m.priceDecision.marginPct : m.pricing?.marginPct))
+      .filter((x): x is number => typeof x === "number");
     const avgMarginPct = margins.length > 0 ? round1(margins.reduce((a, b) => a + b, 0) / margins.length) : null;
     return {
       config: structuredClone(this.config),

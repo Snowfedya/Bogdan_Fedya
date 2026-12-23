@@ -7,7 +7,7 @@ import type {
   RawSighting,
   RevenueInfo,
 } from "../../shared/src/types.ts";
-import { matchProductText } from "./matching.ts";
+import { matchProductText, type MatchResult } from "./matching.ts";
 
 export interface Contact {
   email: string;
@@ -40,6 +40,11 @@ export interface CompanyCard {
   sightings: RawSighting[];
 }
 
+export interface CompanyBase {
+  cards: CompanyCard[];
+  matches: Map<string, MatchResult>;
+}
+
 const GROUP_ORDER: ProductGroupId[] = ["winter", "bath", "household"];
 const EMAIL_PATTERN = /^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/i;
 const LOCAL_PRIORITY = ["opt", "sales", "zakaz", "info", "hello", "sale", "post", "ceo"];
@@ -64,44 +69,83 @@ export function normalizeCompanyName(name: string): string {
     .trim();
 }
 
-function keysForSighting(s: RawSighting): string[] {
-  const keys: string[] = [];
-  if (s.identifier) keys.push(`id:${s.identifier.kind}:${s.identifier.value}`);
-  if (s.domain) keys.push(`domain:${s.domain.toLowerCase()}`);
-  const normalizedName = normalizeCompanyName(s.companyName);
-  if (normalizedName) keys.push(`name:${normalizedName}|${s.country}|${s.region.toLowerCase()}`);
-  return keys;
+function identifierKey(s: RawSighting): string | null {
+  return s.identifier ? `${s.identifier.kind}:${s.identifier.value}` : null;
 }
 
-function groupSightings(sightings: RawSighting[]): RawSighting[][] {
-  const parent = sightings.map((_, index) => index);
-  const find = (x: number): number => {
+function nameRegionKey(s: RawSighting): string | null {
+  const name = normalizeCompanyName(s.companyName);
+  if (!name) return null;
+  return `${name}|${s.country}|${s.region.toLowerCase()}`;
+}
+
+class SightingsDsu {
+  private readonly parent: number[];
+  private readonly ids: (Set<string> | null)[];
+
+  constructor(sightings: RawSighting[]) {
+    this.parent = Array.from({ length: sightings.length }, (_, i) => i);
+    this.ids = sightings.map((s) => {
+      const key = identifierKey(s);
+      return new Set<string>(key ? [key] : []);
+    });
+  }
+
+  find(x: number): number {
     let current = x;
-    while (parent[current] !== current) current = parent[current]!;
+    while (this.parent[current] !== current) current = this.parent[current]!;
     let node = x;
-    while (parent[node] !== node) {
-      const next = parent[node]!;
-      parent[node] = current;
+    while (this.parent[node] !== node) {
+      const next = this.parent[node]!;
+      this.parent[node] = current;
       node = next;
     }
     return current;
+  }
+
+  idsOf(index: number): Set<string> {
+    return this.ids[this.find(index)]!;
+  }
+
+  tryUnion(a: number, b: number): boolean {
+    const ra = this.find(a);
+    const rb = this.find(b);
+    if (ra === rb) return true;
+    const idsA = this.ids[ra]!;
+    const idsB = this.ids[rb]!;
+    const conflict = [...idsA].some((id) => idsB.size > 0 && !idsB.has(id)) || [...idsB].some((id) => idsA.size > 0 && !idsA.has(id));
+    if (conflict) return false;
+    this.parent[rb] = ra;
+    for (const id of idsB) idsA.add(id);
+    this.ids[rb] = null;
+    return true;
+  }
+}
+
+function groupSightings(sightings: RawSighting[]): RawSighting[][] {
+  const dsu = new SightingsDsu(sightings);
+
+  const linkBy = (keyOf: (sighting: RawSighting) => string | null) => {
+    const firstByKey = new Map<string, number>();
+    sightings.forEach((sighting, index) => {
+      const key = keyOf(sighting);
+      if (!key) return;
+      const existing = firstByKey.get(key);
+      if (existing === undefined) firstByKey.set(key, index);
+      else dsu.tryUnion(existing, index);
+    });
   };
-  const union = (a: number, b: number) => {
-    const ra = find(a);
-    const rb = find(b);
-    if (ra !== rb) parent[rb] = ra;
-  };
-  const owner = new Map<string, number>();
-  sightings.forEach((sighting, index) => {
-    for (const key of keysForSighting(sighting)) {
-      const existing = owner.get(key);
-      if (existing === undefined) owner.set(key, index);
-      else union(existing, index);
-    }
+
+  linkBy(identifierKey);
+  linkBy((s) => (s.source === "site" && s.domain ? `domain:${s.domain.toLowerCase()}` : null));
+  linkBy((s) => {
+    const key = nameRegionKey(s);
+    return key ? `name:${key}` : null;
   });
+
   const groups = new Map<number, RawSighting[]>();
   sightings.forEach((sighting, index) => {
-    const root = find(index);
+    const root = dsu.find(index);
     const group = groups.get(root) ?? [];
     group.push(sighting);
     groups.set(root, group);
@@ -149,15 +193,19 @@ function buildContacts(emails: { email: string; source: string }[]): Contact[] {
   return contacts;
 }
 
-function buildCard(group: RawSighting[], nomenclature: NomenclatureItem[]): Omit<CompanyCard, "id"> {
+function buildCard(
+  group: RawSighting[],
+  nomenclature: NomenclatureItem[],
+  matches: Map<string, MatchResult>,
+): Omit<CompanyCard, "id"> {
   const first = group[0]!;
   const regions: string[] = [];
   for (const s of group) if (!regions.includes(s.region)) regions.push(s.region);
 
   const groupSet = new Set<ProductGroupId>();
   for (const s of group) {
-    const result = matchProductText(s.productText, nomenclature);
-    if (!result.topCandidateId) continue;
+    const result = matches.get(s.id);
+    if (!result?.topCandidateId) continue;
     const item = nomenclature.find((n) => n.id === result.topCandidateId);
     if (item) groupSet.add(item.groupId);
   }
@@ -197,9 +245,16 @@ function buildCard(group: RawSighting[], nomenclature: NomenclatureItem[]): Omit
   };
 }
 
-export function buildCompanyCards(sightings: RawSighting[], nomenclature: NomenclatureItem[]): CompanyCard[] {
+export function buildCompanyBase(sightings: RawSighting[], nomenclature: NomenclatureItem[]): CompanyBase {
+  const matches = new Map<string, MatchResult>();
+  for (const s of sightings) matches.set(s.id, matchProductText(s.productText, nomenclature));
   const cards = groupSightings(sightings)
-    .map((group) => buildCard(group, nomenclature))
-    .sort((a, b) => a.name.localeCompare(b.name, "ru"));
-  return cards.map((card, index) => ({ ...card, id: `card-${String(index + 1).padStart(2, "0")}` }));
+    .map((group) => buildCard(group, nomenclature, matches))
+    .sort((a, b) => a.name.localeCompare(b.name, "ru"))
+    .map((card, index) => ({ ...card, id: `card-${String(index + 1).padStart(2, "0")}` }));
+  return { cards, matches };
+}
+
+export function buildCompanyCards(sightings: RawSighting[], nomenclature: NomenclatureItem[]): CompanyCard[] {
+  return buildCompanyBase(sightings, nomenclature).cards;
 }

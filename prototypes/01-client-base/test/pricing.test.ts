@@ -7,9 +7,9 @@ describe("формула цены", () => {
     const p = computePrice(310, 1290, "retail");
     assert.equal(p.publicPrice, 1290);
     assert.equal(p.estimatedPurchasePrice, 709.5);
-    assert.equal(p.recommendedPrice, 680);
+    assert.equal(p.recommendedPrice, 670);
     assert.equal(p.minPriceFloor, 387.5);
-    assert.equal(p.marginPct, 54.41);
+    assert.equal(p.marginPct, 53.73);
     assert.equal(p.belowMinMargin, false);
     assert.equal(p.aboveEstimatedPurchase, false);
   });
@@ -24,11 +24,11 @@ describe("формула цены", () => {
   it("опт: ТБ-090, публичная 1690, себестоимость 620", () => {
     const p = computePrice(620, 1690, "wholesale");
     assert.equal(p.estimatedPurchasePrice, 1436.5);
-    assert.equal(p.recommendedPrice, 1370);
-    assert.equal(p.marginPct, 54.74);
+    assert.equal(p.recommendedPrice, 1360);
+    assert.equal(p.marginPct, 54.41);
   });
 
-  it("пол по минимальной марже поднимает цену и помечает превышение оценки", () => {
+  it("если минимум по марже выше оценки, поднимает цену и помечает превышение оценки", () => {
     const p = computePrice(900, 1000, "retail");
     assert.equal(p.estimatedPurchasePrice, 550);
     assert.equal(p.minPriceFloor, 1125);
@@ -60,5 +60,9 @@ describe("формула цены", () => {
       rounding: 2.5,
     });
     assert.equal(errors.length, 4);
+  });
+
+  it("отклоняет не-объект в конфиге с русским сообщением", () => {
+    assert.deepEqual(validatePricingConfig(null), ["Конфиг должен быть объектом"]);
   });
 });
