@@ -491,7 +491,10 @@ export const SALE_DOCUMENTS: SaleDocument[] = [
     date: "2025-02-20",
     counterpartyInn: "7701234567",
     counterpartyName: "ООО «Банный двор»",
-    items: [{ skuId: "KB-01", qty: 60, price: 640 }],
+    items: [
+      { skuId: "KB-01", qty: 60, price: 640 },
+      { skuId: "VSH-01", qty: 20, price: 250 },
+    ],
   },
   {
     id: "doc-2990",

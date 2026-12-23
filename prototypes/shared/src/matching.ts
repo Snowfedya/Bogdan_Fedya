@@ -1,4 +1,4 @@
-import type { NomenclatureItem } from "../../shared/src/types.ts";
+import type { NomenclatureItem } from "./types.ts";
 
 export const AUTO_MATCH_THRESHOLD = 0.75;
 export const REVIEW_MATCH_THRESHOLD = 0.5;

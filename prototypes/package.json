@@ -8,6 +8,7 @@
     "test:1": "node --import tsx --test \"01-client-base/test/*.test.ts\"",
     "test:2": "node --import tsx --test \"02-history-kp/test/*.test.ts\"",
     "test:3": "node --import tsx --test \"03-ai-manager/test/*.test.ts\"",
+    "generate:photos": "tsx 02-history-kp/scripts/generate-photos.ts",
     "demo:1": "tsx 01-client-base/src/server.ts",
     "demo:2": "tsx 02-history-kp/src/server.ts",
     "demo:3": "tsx 03-ai-manager/src/server.ts",
