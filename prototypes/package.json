@@ -1,0 +1,24 @@
+{
+  "name": "bogdan-fedya-prototypes",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test \"*/test/*.test.ts\"",
+    "test:1": "node --import tsx --test \"01-client-base/test/*.test.ts\"",
+    "test:2": "node --import tsx --test \"02-history-kp/test/*.test.ts\"",
+    "test:3": "node --import tsx --test \"03-ai-manager/test/*.test.ts\"",
+    "demo:1": "tsx 01-client-base/src/server.ts",
+    "demo:2": "tsx 02-history-kp/src/server.ts",
+    "demo:3": "tsx 03-ai-manager/src/server.ts",
+    "check": "npm run typecheck && npm test"
+  },
+  "dependencies": {
+    "exceljs": "^4.4.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0"
+  }
+}
